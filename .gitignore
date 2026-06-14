@@ -1,0 +1,9 @@
+# Never commit/publish reference captures of LinkedIn's live game (branded assets).
+# Keep any such reference images outside the repo, or matched by the patterns below.
+linkedin-*.png
+linkedin-*.jpg
+linkedin-*.jpeg
+*linkedin*screenshot*
+
+# Local browser-automation scratch output (not part of the deployable site).
+.playwright-mcp/
