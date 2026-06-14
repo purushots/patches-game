@@ -30,10 +30,11 @@
     minArea: 2, // no 1x1 patches by default
     maxArea: 9, // avoid 10+ on a 6x6
     // Per-clue reveal probabilities used while sampling what to show.
-    pHideNumber: 0.0, // chance a clue starts unnumbered ('?') — rare on typical
+    pHideNumber: 0.45, // chance a clue starts unnumbered ('?') — you must deduce its area; harder
     pHideShape: 0.20, // chance a clue's shape badge is hidden (freeform); kept low so constrained shapes (square/wide/tall) stay the majority
-    maxUnnumbered: 1, // at most this many '?' clues per board
+    maxUnnumbered: 2, // at most this many '?' clues per board
     minFreeform: 1, // ensure at least a little shape variety
+    minHidden: 2, // reject boards too easy: require >= this many hidden facts (hidden numbers + freeform-by-hiding)
   };
 
   const TUNING = { ...DEFAULTS };
@@ -701,6 +702,7 @@
       pHideShape: opts.pHideShape != null ? opts.pHideShape : DEFAULTS.pHideShape,
       maxUnnumbered: opts.maxUnnumbered != null ? opts.maxUnnumbered : DEFAULTS.maxUnnumbered,
       minFreeform: opts.minFreeform != null ? opts.minFreeform : DEFAULTS.minFreeform,
+      minHidden: opts.minHidden != null ? opts.minHidden : DEFAULTS.minHidden,
     };
     const { rows, cols } = cfg;
 
@@ -742,6 +744,7 @@
 
       let unnumbered = 0;
       let freeformCount = fullClues.filter((c) => c.shape === 'freeform').length;
+      const baseFreeform = freeformCount; // shapes already freeform before we hide any
 
       for (const mv of moves) {
         const clue = puzzle.clues[mv.i];
@@ -772,6 +775,11 @@
       }
 
       puzzle._clueAt = null;
+
+      // Difficulty floor: reject boards where too little information ended up
+      // hidden (those play trivially). Counts hidden numbers + shapes we removed.
+      const hiddenFacts = unnumbered + (freeformCount - baseFreeform);
+      if (hiddenFacts < cfg.minHidden) continue;
 
       // Final guarantees (defensive; the steps above preserve them).
       if (!solve(puzzle).solved) continue;

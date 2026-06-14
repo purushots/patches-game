@@ -4,7 +4,7 @@
  * offline. Cache-first means instant loads; bump CACHE to ship an update. */
 'use strict';
 
-const CACHE = 'patches-v1';
+const CACHE = 'patches-v2';
 const ASSETS = [
   './',
   './index.html',
