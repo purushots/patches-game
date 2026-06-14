@@ -205,7 +205,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .clue .num {
   color: #FFFFFF;
   font-weight: 600;
-  font-size: clamp(15px, 5.2vw, 22px);
+  /* Scale with the board: smaller cells (larger grids) get smaller numbers. */
+  font-size: clamp(11px, calc(34vw / var(--cols)), 22px);
   line-height: 1;
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.12);
 }

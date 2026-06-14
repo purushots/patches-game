@@ -17,7 +17,6 @@ function mulberry32(seed) {
 }
 
 const SIZE = 6;
-const CELLS = SIZE * SIZE;
 
 // --- helpers --------------------------------------------------------------
 
@@ -75,37 +74,33 @@ test('tiling: 40 seeded tilings cover the grid exactly once, no 1x1', () => {
 
 // -------------------------------------------------------------- puzzles
 
-test('generatePuzzle: 30 puzzles — structure, tiling, uniqueness, logic-solvability', () => {
-  const { minClues, maxClues, minArea, maxArea } = engine.TUNING;
-  // Tuned ranges sit inside the design-doc targets (7..9 clues, areas 2..9).
-  assert.ok(minClues >= 7 && maxClues <= 9, 'clue count tuning in 7..9');
-  assert.ok(minArea >= 2 && maxArea <= 9, 'area tuning in 2..9');
-
+test('generatePuzzle: 30 puzzles — varied sizes, tiling, uniqueness, logic-solvability', () => {
   for (let seed = 1; seed <= 30; seed++) {
     const p = engine.generatePuzzle({ rng: mulberry32(seed * 101) });
-    assert.equal(p.rows, SIZE);
-    assert.equal(p.cols, SIZE);
+    const sz = engine.SIZE_TABLE.find((e) => e.rows === p.rows && e.cols === p.cols);
+    assert.ok(sz, `puzzle ${seed}: size ${p.rows}x${p.cols} is in the size table`);
+    const minArea = sz.minArea, maxArea = sz.maxArea;
 
-    // Clue count within the tuned window.
+    // Clue count within this size's tuned window.
     assert.ok(
-      p.clues.length >= minClues && p.clues.length <= maxClues,
-      `puzzle ${seed}: clue count ${p.clues.length}`
+      p.clues.length >= sz.minClues && p.clues.length <= sz.maxClues,
+      `puzzle ${seed}: clue count ${p.clues.length} for ${p.rows}x${p.cols}`
     );
     assert.equal(p.solution.length, p.clues.length, `puzzle ${seed}: one rect per clue`);
 
     // Solution is a true partition (no gaps, no overlaps).
-    assertTiles(p.solution, SIZE, SIZE, `puzzle ${seed} solution`);
+    assertTiles(p.solution, p.rows, p.cols, `puzzle ${seed} solution`);
 
     // Each solution rect contains exactly its own clue and satisfies it.
-    const clueAt = new Int32Array(CELLS).fill(-1);
+    const clueAt = new Int32Array(p.rows * p.cols).fill(-1);
     p.clues.forEach((clue, i) => {
-      assert.ok(clue.r >= 0 && clue.r < SIZE && clue.c >= 0 && clue.c < SIZE);
+      assert.ok(clue.r >= 0 && clue.r < p.rows && clue.c >= 0 && clue.c < p.cols);
       assert.ok(['square', 'wide', 'tall', 'freeform'].includes(clue.shape));
       assert.ok(clue.number === null || (clue.number >= minArea && clue.number <= maxArea));
-      clueAt[clue.r * SIZE + clue.c] = i;
+      clueAt[clue.r * p.cols + clue.c] = i;
     });
     for (const rect of p.solution) {
-      const cells = engine.rectCells(rect, SIZE);
+      const cells = engine.rectCells(rect, p.cols);
       const clueIdxs = cells.map((cell) => clueAt[cell]).filter((x) => x !== -1);
       assert.equal(clueIdxs.length, 1, `puzzle ${seed}: exactly one clue per rect`);
       assert.equal(clueIdxs[0], rect.clueIndex, `puzzle ${seed}: rect owns its clue`);
@@ -144,11 +139,25 @@ test('generatePuzzle: 30 puzzles — structure, tiling, uniqueness, logic-solvab
   }
 });
 
-test('generatePuzzle: at most one unnumbered clue (typical-daily cap)', () => {
-  for (let seed = 1; seed <= 20; seed++) {
+test('generatePuzzle: unnumbered clues stay within each size cap', () => {
+  for (let seed = 1; seed <= 30; seed++) {
     const p = engine.generatePuzzle({ rng: mulberry32(seed * 13) });
+    const sz = engine.SIZE_TABLE.find((e) => e.rows === p.rows && e.cols === p.cols);
     const unnum = p.clues.filter((c) => c.number === null).length;
-    assert.ok(unnum <= engine.TUNING.maxUnnumbered, `seed ${seed}: ${unnum} unnumbered`);
+    assert.ok(unnum <= sz.maxUnnumbered, `seed ${seed}: ${unnum} unnumbered on ${p.rows}x${p.cols}`);
+  }
+});
+
+test('generatePuzzle: default board size varies across the table', () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 60; seed++) {
+    const p = engine.generatePuzzle({ rng: mulberry32(seed * 257) });
+    seen.add(p.rows + 'x' + p.cols);
+  }
+  assert.ok(seen.size >= 2, `expected multiple sizes, saw ${[...seen].join(', ')}`);
+  for (const key of seen) {
+    const [r, c] = key.split('x').map(Number);
+    assert.ok(engine.SIZE_TABLE.some((e) => e.rows === r && e.cols === c), `size ${key} in table`);
   }
 });
 
@@ -296,7 +305,7 @@ test('validate: empty state is incomplete, not won, no errors', () => {
 test('validate: full correct partition is complete and won', () => {
   const p = engine.generatePuzzle({ rng: mulberry32(5) });
   const v = engine.validate(stateOf(p.solution), p);
-  assert.equal(v.covered, CELLS);
+  assert.equal(v.covered, p.rows * p.cols);
   assert.deepEqual(v.overlaps, []);
   assert.deepEqual(v.regionErrors, []);
   assert.equal(v.complete, true);

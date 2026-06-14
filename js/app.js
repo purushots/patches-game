@@ -36,6 +36,7 @@
   const messageEl = $('message');
   const timerEl = $('timer');
   const puzzleNoEl = $('puzzleNo');
+  const chipEl = $('difficultyChip');
   const undoBtn = $('undoBtn');
   const hintBtn = $('hintBtn');
   const howBtn = $('howBtn');
@@ -626,6 +627,7 @@
     hintBtn.disabled = false;
     winOverlay.hidden = true;
     puzzleNoEl.textContent = '#' + puzzleNo;
+    if (chipEl) chipEl.textContent = puzzle.rows + '×' + puzzle.cols;
     buildBoard();
     setMessage('', '');
     updateUndoBtn();

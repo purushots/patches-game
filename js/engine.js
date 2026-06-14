@@ -30,7 +30,7 @@
     minArea: 2, // no 1x1 patches by default
     maxArea: 9, // avoid 10+ on a 6x6
     // Per-clue reveal probabilities used while sampling what to show.
-    pHideNumber: 0.45, // chance a clue starts unnumbered ('?') — you must deduce its area; harder
+    pHideNumber: 0.5, // chance a clue starts unnumbered ('?') — you must deduce its area; harder
     pHideShape: 0.20, // chance a clue's shape badge is hidden (freeform); kept low so constrained shapes (square/wide/tall) stay the majority
     maxUnnumbered: 2, // at most this many '?' clues per board
     minFreeform: 1, // ensure at least a little shape variety
@@ -38,6 +38,27 @@
   };
 
   const TUNING = { ...DEFAULTS };
+
+  // Variable board sizes — like the real game, the grid (and difficulty) changes
+  // from puzzle to puzzle. When the caller doesn't pin a size, generatePuzzle()
+  // picks one of these (weighted), and clue count / areas / hidden-info caps
+  // scale up with the board so bigger grids genuinely play harder.
+  const SIZE_TABLE = [
+    { rows: 6, cols: 6, minClues: 7,  maxClues: 10, minArea: 2, maxArea: 9,  maxUnnumbered: 2, minHidden: 2, weight: 4 },
+    { rows: 7, cols: 7, minClues: 9,  maxClues: 13, minArea: 2, maxArea: 12, maxUnnumbered: 3, minHidden: 3, weight: 3 },
+    { rows: 8, cols: 8, minClues: 11, maxClues: 16, minArea: 2, maxArea: 14, maxUnnumbered: 3, minHidden: 4, weight: 2 },
+    { rows: 9, cols: 9, minClues: 13, maxClues: 19, minArea: 2, maxArea: 16, maxUnnumbered: 4, minHidden: 5, weight: 2 },
+  ];
+
+  function pickSize(rng) {
+    const total = SIZE_TABLE.reduce((s, e) => s + e.weight, 0);
+    let x = rng() * total;
+    for (const e of SIZE_TABLE) {
+      x -= e.weight;
+      if (x < 0) return e;
+    }
+    return SIZE_TABLE[0];
+  }
 
   function shuffle(arr, rng) {
     for (let i = arr.length - 1; i > 0; i--) {
@@ -138,7 +159,15 @@
       for (const cell of rectCells(rect, cols)) owner[cell] = -1;
     }
 
+    // Bound the backtracking search. Most boards tile in well under this many
+    // steps; pathological shuffles can otherwise explore an exponential tree, so
+    // we abort and let the caller retry with a fresh shuffle (almost always fast).
+    let steps = 0;
+    const maxFillSteps = rows * cols * 120;
+
+    // Returns true (tiled), false (no tiling on this path), or null (budget hit).
     function fill() {
+      if (++steps > maxFillSteps) return null;
       const start = firstUncovered();
       if (start === -1) return true; // fully tiled
       const ar = Math.floor(start / cols);
@@ -148,14 +177,16 @@
         const id = rects.length;
         place(rect, id);
         rects.push(rect);
-        if (fill()) return true;
+        const res = fill();
+        if (res === true) return true;
         rects.pop();
         unplace(rect);
+        if (res === null) return null; // propagate abort up the stack
       }
       return false;
     }
 
-    if (!fill()) return null;
+    if (fill() !== true) return null;
     return rects;
   }
 
@@ -691,18 +722,21 @@
   // --- Puzzle generator -----------------------------------------------------
   function generatePuzzle(opts = {}) {
     const rng = opts.rng || Math.random;
+    // Unless the caller pins an exact size, vary the board per puzzle and take
+    // that size's scaled tuning (clue count, areas, hidden caps) as the base.
+    const base = (opts.rows && opts.cols) ? DEFAULTS : pickSize(rng);
     const cfg = {
-      rows: opts.rows || DEFAULTS.rows,
-      cols: opts.cols || DEFAULTS.cols,
-      minClues: opts.minClues || DEFAULTS.minClues,
-      maxClues: opts.maxClues || DEFAULTS.maxClues,
-      minArea: opts.minArea || DEFAULTS.minArea,
-      maxArea: opts.maxArea || DEFAULTS.maxArea,
+      rows: opts.rows || base.rows,
+      cols: opts.cols || base.cols,
+      minClues: opts.minClues || base.minClues,
+      maxClues: opts.maxClues || base.maxClues,
+      minArea: opts.minArea || base.minArea,
+      maxArea: opts.maxArea || base.maxArea,
       pHideNumber: opts.pHideNumber != null ? opts.pHideNumber : DEFAULTS.pHideNumber,
       pHideShape: opts.pHideShape != null ? opts.pHideShape : DEFAULTS.pHideShape,
-      maxUnnumbered: opts.maxUnnumbered != null ? opts.maxUnnumbered : DEFAULTS.maxUnnumbered,
+      maxUnnumbered: opts.maxUnnumbered != null ? opts.maxUnnumbered : base.maxUnnumbered,
       minFreeform: opts.minFreeform != null ? opts.minFreeform : DEFAULTS.minFreeform,
-      minHidden: opts.minHidden != null ? opts.minHidden : DEFAULTS.minHidden,
+      minHidden: opts.minHidden != null ? opts.minHidden : base.minHidden,
     };
     const { rows, cols } = cfg;
 
@@ -754,7 +788,9 @@
           const saved = clue.shape;
           clue.shape = 'freeform';
           puzzle._clueAt = null;
-          if (solve(puzzle).solved && countSolutions(puzzle) === 1) {
+          // A forced-deduction-only solve implies a unique solution, so solve()
+          // alone is the keep/revert test (no need for the costly brute force).
+          if (solve(puzzle).solved) {
             freeformCount++;
           } else {
             clue.shape = saved;
@@ -766,7 +802,7 @@
           const saved = clue.number;
           clue.number = null;
           puzzle._clueAt = null;
-          if (solve(puzzle).solved && countSolutions(puzzle) === 1) {
+          if (solve(puzzle).solved) {
             unnumbered++;
           } else {
             clue.number = saved;
@@ -781,9 +817,10 @@
       const hiddenFacts = unnumbered + (freeformCount - baseFreeform);
       if (hiddenFacts < cfg.minHidden) continue;
 
-      // Final guarantees (defensive; the steps above preserve them).
+      // Final guarantee: the board must be solvable by forced deductions only,
+      // which also guarantees a unique solution (the test suite re-verifies
+      // uniqueness independently with the brute-force countSolutions).
       if (!solve(puzzle).solved) continue;
-      if (countSolutions(puzzle) !== 1) continue;
 
       // Value-distribution window: every numbered clue within [minArea, maxArea].
       let ok = true;
@@ -808,6 +845,7 @@
     solve,
     countSolutions,
     TUNING,
+    SIZE_TABLE,
     // Geometry helpers (handy for the UI / tests).
     rectWidth,
     rectHeight,

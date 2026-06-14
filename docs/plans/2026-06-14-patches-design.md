@@ -12,8 +12,11 @@ per-device progress.
   **offline** after first load (cache-first service worker) and via Add-to-Home-Screen.
 - **Access:** anyone can open the URL and play. No accounts, no backend.
 - **Progress:** per-device `localStorage` only (settings, streak, current run, stats).
-- **Difficulty:** a single difficulty tuned to a **typical daily** Patches puzzle
-  (see Difficulty Targets). Not the full Monday→Sunday ramp — one well-balanced level.
+- **Difficulty:** like the real game, the **board size varies per puzzle** across
+  **6×6 → 9×9** (weighted toward smaller), and difficulty scales up with size —
+  larger grids carry more clues, larger areas, and more hidden "?" clues. Numbers
+  are hidden aggressively (you must deduce the area), so even 6×6 plays harder than
+  a gentle daily. See Difficulty Targets / `SIZE_TABLE`.
 - **Content:** **unlimited** new puzzles, generated client-side, instantly, forever.
 - **Originality (HARD RULE):** all code, artwork, wording, palette, and icons are
   original. No LinkedIn branding, text, fonts, or assets are copied. Research values
