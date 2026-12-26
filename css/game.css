@@ -1,0 +1,132 @@
+/* Patches: the board is a quilt, and each rectangle you draw is sewn in as fabric. */
+
+:root {
+  --page: #edf3ee;
+  --board: #ffffff;
+  --ink: #17302a;
+  --soft: #51685f;
+  --accent: #1c5f4a;
+  --on-accent: #ffffff;
+  --line: #c3d1c8;
+  --cloth: 34%;
+  --thread: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #15211c;
+    --board: #22332c;
+    --ink: #e7f1eb;
+    --soft: #a3b9ae;
+    --accent: #7fd0b0;
+    --on-accent: #17302a;
+    --line: #3e544a;
+    --cloth: 62%;
+    --error: #ff8a80;
+  }
+}
+
+.board {
+  grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--cols), minmax(0, 1fr));
+  aspect-ratio: var(--cols) / var(--rows);
+  background: var(--board);
+  box-shadow: 0 0 0 1.5px var(--line);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.cell { position: relative; min-width: 0; min-height: 0; box-shadow: 0.5px 0.5px 0 0.5px var(--line); }
+.cell.col-last { box-shadow: 0 0.5px 0 0.5px var(--line); }
+.cell.row-last { box-shadow: 0.5px 0 0 0.5px var(--line); }
+.cell.col-last.row-last { box-shadow: none; }
+
+/* The clue's outline shows the shape its patch must take. */
+.clue {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 66%;
+  height: 66%;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  border-radius: 5px;
+  background: var(--hue);
+  box-shadow: 0 0 0 2px #ffffff;
+  color: #ffffff;
+  font-size: clamp(13px, calc(38cqw / var(--cols)), 30px);
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.board { container-type: inline-size; }
+.clue.wide { width: 86%; height: 50%; }
+.clue.tall { width: 50%; height: 86%; }
+.clue.freeform { width: 72%; height: 72%; border-radius: 50%; }
+
+/* ---------- Fabric ---------- */
+
+.patch {
+  position: absolute;
+  z-index: 1;
+  border: 1.5px solid var(--board);
+  border-radius: 8px;
+  background-color: var(--cloth-base);
+  --cloth-base: color-mix(in srgb, var(--hue) var(--cloth), #ffffff);
+  --weave: color-mix(in srgb, var(--hue) 24%, transparent);
+  background-clip: padding-box;
+  cursor: pointer;
+}
+
+@media (prefers-color-scheme: dark) {
+  .patch { --cloth-base: color-mix(in srgb, var(--hue) var(--cloth), #15211c); --weave: rgb(255 255 255 / 0.12); }
+}
+
+.patch.new { animation: sew 220ms cubic-bezier(0.34, 1.5, 0.64, 1); }
+@keyframes sew { from { transform: scale(0.9); opacity: 0; } }
+
+.patch.stripe { background-image: repeating-linear-gradient(90deg, var(--weave) 0 6px, transparent 6px 14px); }
+.patch.check {
+  background-image:
+    repeating-linear-gradient(90deg, var(--weave) 0 9px, transparent 9px 18px),
+    repeating-linear-gradient(0deg, var(--weave) 0 9px, transparent 9px 18px);
+}
+.patch.dot { background-image: radial-gradient(circle, var(--weave) 2.5px, transparent 3px); background-size: 13px 13px; }
+
+/* Running stitch */
+.patch::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 2px dashed var(--thread);
+  border-radius: 5px;
+}
+
+.board.won .patch { animation: puff 480ms ease-in-out calc(var(--i) * 55ms); }
+@keyframes puff { 45% { transform: scale(1.05); } }
+
+/* ---------- Drawing and hints ---------- */
+
+.preview { position: absolute; z-index: 4; border: 4px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 22%, transparent); pointer-events: none; }
+.preview.invalid { border: 4px dashed var(--error); background: color-mix(in srgb, var(--error) 16%, transparent); }
+
+.hint-clue .clue { outline: 4px solid var(--ink); outline-offset: 1px; animation: blink 900ms ease-in-out infinite; }
+.hint-outline { position: absolute; z-index: 5; border: 4px dashed var(--ink); border-radius: 8px; pointer-events: none; }
+@keyframes blink { 50% { outline-width: 2px; } }
+
+/* Two buttons here, so the result sits on its own line */
+.win { flex-wrap: wrap; }
+.win-text { flex-basis: 100%; }
+.win .primary { flex: 1; }
+
+/* Rules pictures */
+.f1 { fill: #a9cdb3; }
+.f2 { fill: #f0b9a8; }
+.f3 { fill: #a9c4e6; }
+.f1d { fill: #3b8553; }
+.f2d { fill: #c8442f; }
+.f3d { fill: #2f6fb5; }
+.f4d { fill: #7a4fa3; }
+.stitch { fill: none; stroke: #ffffff; stroke-width: 1.6; stroke-dasharray: 5 3; }
+.t { fill: #ffffff; font-size: 12px; font-weight: 800; text-anchor: middle; }

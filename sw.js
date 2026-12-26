@@ -4,12 +4,17 @@
  * offline. Cache-first means instant loads; bump CACHE to ship an update. */
 'use strict';
 
-const CACHE = 'patches-v3';
+const CACHE = 'patches-v4';
 const ASSETS = [
   './',
   './index.html',
-  './css/styles.css',
+  './css/shell.css',
+  './css/game.css',
+  './fonts/figtree.woff2',
   './js/engine.js',
+  './js/vendor/zzfx.js',
+  './js/vendor/confetti.js',
+  './js/feel.js',
   './js/app.js',
   './manifest.json',
   './icons/icon-192.png',

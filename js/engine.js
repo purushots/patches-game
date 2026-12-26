@@ -548,7 +548,7 @@
         regionErrors.push({
           region,
           rule: 'noClue',
-          message: 'This patch has no clue — each patch needs exactly one.',
+          message: 'This patch has no clue. Each patch needs exactly one.',
         });
         continue;
       }
@@ -556,7 +556,7 @@
         regionErrors.push({
           region,
           rule: 'multiClue',
-          message: 'This patch covers more than one clue — each patch needs exactly one.',
+          message: 'This patch covers more than one clue. Each patch needs exactly one.',
         });
         continue;
       }

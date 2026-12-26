@@ -4,8 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Patches</title>
-  <meta name="description" content="Patches — endless tile-the-grid rectangle logic puzzles.">
-  <meta name="theme-color" content="#F4F2EE">
+  <meta name="description" content="Patches, an endless quilt-making logic puzzle, playable offline.">
+  <meta name="theme-color" content="#edf3ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#15211c" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,187 +14,84 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./css/styles.css">
+  <link rel="preload" href="./fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./css/shell.css">
+  <link rel="stylesheet" href="./css/game.css">
 </head>
 <body>
-  <header class="header">
-    <div class="header-inner">
-      <div class="brand">
-        <span class="wordmark">Patches</span>
-        <span class="puzzle-no" id="puzzleNo">#1</span>
-      </div>
-      <div class="header-actions">
-        <button type="button" class="icon-btn" id="howBtn" aria-label="How to play">
-          <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/>
-            <path d="M6.2 6.1a1.85 1.85 0 1 1 2.6 1.7c-.6.3-.9.7-.9 1.4v.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            <circle cx="8" cy="12" r="0.85" fill="currentColor"/>
-          </svg>
-        </button>
-        <button type="button" class="icon-btn" id="menuBtn" aria-label="Settings">
-          <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="4" cy="8" r="1.2" fill="currentColor"/>
-            <circle cx="8" cy="8" r="1.2" fill="currentColor"/>
-            <circle cx="12" cy="8" r="1.2" fill="currentColor"/>
-          </svg>
-        </button>
-      </div>
-    </div>
-  </header>
+  <!-- Icons from Lucide (ISC), see THIRD-PARTY-LICENSES.txt -->
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-hint" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
+    <symbol id="i-clear" viewBox="0 0 24 24"><path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"/><path d="m5.082 11.09 8.828 8.828"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></symbol>
+    <symbol id="i-new" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 12h8"/><path d="M12 8v8"/></symbol>
+  </svg>
 
   <main class="app">
-    <div class="toolbar">
-      <div class="timer" aria-label="Elapsed time">
-        <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true">
-          <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M8 4.8V8l2.3 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span id="timer">0:00</span>
+    <header class="bar">
+      <h1>Patches</h1>
+      <div class="bar-actions">
+        <button type="button" class="icon-btn" id="howBtn" aria-haspopup="dialog" aria-label="How to play"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></button>
+        <button type="button" class="icon-btn" id="soundBtn" aria-label="Sound"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg></button>
       </div>
-      <span class="chip" id="difficultyChip">Typical</span>
-    </div>
+    </header>
 
-    <div class="board-wrap">
-      <div class="board" id="board" aria-label="Patches board" role="grid"></div>
-    </div>
-
-    <p class="message" id="message" aria-live="polite"></p>
-
-    <div class="actions">
-      <button type="button" class="pill" id="undoBtn" disabled>
-        <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M5.6 2.6 2.8 5.4l2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M2.8 5.4h6.4a4 4 0 0 1 0 8H6.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        Undo
-      </button>
-      <button type="button" class="pill" id="hintBtn">
-        <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M8 1.6a4.6 4.6 0 0 0-2.6 8.4c.5.4.8.9.9 1.5h3.4c.1-.6.4-1.1.9-1.5A4.6 4.6 0 0 0 8 1.6Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-          <path d="M6.5 13.6h3M7 15.2h2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-        </svg>
-        Hint
-      </button>
-    </div>
-
-    <section class="legend" aria-label="Patch shapes">
-      <h2 class="legend-title">Complete each patch to fill the grid</h2>
-      <div class="legend-grid">
-        <div class="legend-row">
-          <span class="legend-glyph" aria-hidden="true">
-            <svg viewBox="0 0 20 20"><rect x="5" y="5" width="10" height="10" rx="2"/></svg>
-          </span>
-          <span>Square</span>
-        </div>
-        <div class="legend-row">
-          <span class="legend-glyph" aria-hidden="true">
-            <svg viewBox="0 0 20 20"><rect x="7" y="3" width="6" height="14" rx="2"/></svg>
-          </span>
-          <span>Tall</span>
-        </div>
-        <div class="legend-row">
-          <span class="legend-glyph" aria-hidden="true">
-            <svg viewBox="0 0 20 20"><rect x="3" y="7" width="14" height="6" rx="2"/></svg>
-          </span>
-          <span>Wide</span>
-        </div>
-        <div class="legend-row">
-          <span class="legend-glyph" aria-hidden="true">
-            <svg viewBox="0 0 20 20"><rect x="4" y="4" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2.4"/></svg>
-          </span>
-          <span>Any shape</span>
-        </div>
+    <div class="play">
+      <div class="status">
+        <span id="puzzleNo">Puzzle 1</span>
+        <span class="quiet" id="boardSize"></span>
+        <span class="timer" id="timer" aria-label="Elapsed time">0:00</span>
       </div>
-      <p class="legend-note">A number sets the exact size; without one, any size that fits works.</p>
-    </section>
+      <div class="board" id="board" aria-label="Patches board"></div>
+      <p class="message" id="message" aria-live="polite"></p>
+    </div>
 
-    <footer class="footer">
-      <button type="button" class="text-link" id="footerHowBtn">How to play</button>
-      <span class="dot">·</span>
-      <button type="button" class="text-link" id="resetBtn">Reset</button>
-      <span class="dot">·</span>
-      <button type="button" class="text-link" id="newBtn">New puzzle</button>
-    </footer>
-  </main>
-
-  <!-- Cover / start splash -->
-  <div class="cover" id="cover">
-    <div class="cover-inner">
-      <div class="cover-icon" aria-hidden="true">
-        <span class="q q1"></span><span class="q q2"></span>
-        <span class="q q3"></span><span class="q q4"></span>
+    <div class="foot">
+      <div class="tools" id="tools">
+        <button type="button" class="tool" id="undoBtn" disabled><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button>
+        <button type="button" class="tool" id="hintBtn"><svg class="icon" aria-hidden="true"><use href="#i-hint"/></svg>Hint</button>
+        <button type="button" class="tool" id="clearBtn"><svg class="icon" aria-hidden="true"><use href="#i-clear"/></svg>Clear</button>
+        <button type="button" class="tool" id="newBtn"><svg class="icon" aria-hidden="true"><use href="#i-new"/></svg>New</button>
       </div>
-      <h1 class="cover-title">Patches</h1>
-      <p class="cover-tagline">Tile it up.</p>
-      <button type="button" class="cover-start" id="startBtn">Start</button>
-      <button type="button" class="cover-how" id="coverHowBtn">How to play</button>
-    </div>
-  </div>
-
-  <!-- How to play -->
-  <div class="overlay" id="rulesOverlay" hidden>
-    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
-      <h2 id="rulesTitle">How to play</h2>
-      <p class="rules-goal">Cover the whole grid with rectangles — every cell in exactly one
-        patch, with no gaps and no overlaps.</p>
-      <ul class="rules-list">
-        <li>Each rectangle holds <strong>exactly one</strong> clue.</li>
-        <li>A clue with a <strong>number</strong> sets the patch's exact size (its cell count).</li>
-        <li>A clue with a <strong>shape</strong> sets its silhouette:
-          <strong>Square</strong> (equal sides), <strong>Wide</strong> (wider than tall),
-          <strong>Tall</strong> (taller than wide), or <strong>Any shape</strong>.</li>
-        <li>A clue may show a number, a shape, both, or neither.</li>
-      </ul>
-      <p class="rules-tip"><strong>Drag</strong> across cells to draw a rectangle around a clue —
-        the outline turns green when it fits and red when it doesn't. <strong>Tap</strong> a patch
-        to remove it. The colors are just for looks. Every puzzle has one solution you can reach
-        with logic alone — no guessing.</p>
-      <button type="button" class="primary" id="rulesCloseBtn">Got it</button>
-    </div>
-  </div>
-
-  <!-- Settings -->
-  <div class="overlay" id="menuOverlay" hidden>
-    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
-      <h2 id="menuTitle">Settings</h2>
-      <button type="button" class="menu-item" id="menuNewBtn">New puzzle</button>
-      <button type="button" class="menu-item" id="menuResetBtn">Reset this puzzle</button>
-      <button type="button" class="menu-item" id="menuHowBtn">How to play</button>
-      <p class="menu-stats" id="menuStats"></p>
-      <button type="button" class="text-link menu-close" id="menuCloseBtn">Close</button>
-    </div>
-  </div>
-
-  <!-- Win overlay -->
-  <div class="overlay" id="winOverlay" hidden>
-    <div class="sheet win-sheet" role="dialog" aria-modal="true" aria-labelledby="winTitle">
-      <div class="win-icon" aria-hidden="true">
-        <span class="q q1"></span><span class="q q2"></span>
-        <span class="q q3"></span><span class="q q4"></span>
-      </div>
-      <h2 id="winTitle">All patched up!</h2>
-      <p class="win-time">
-        <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true">
-          <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M8 4.8V8l2.3 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span id="winTime">Solved in 0:00</span>
-      </p>
-      <p class="win-solves" id="winSolves"></p>
-      <div class="win-actions">
-        <button type="button" class="pill" id="shareBtn">
-          <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M8 10.5V2.6M5.4 5l2.6-2.6L10.6 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M3.4 8.5v4a1 1 0 0 0 1 1h7.2a1 1 0 0 0 1-1v-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          Share
-        </button>
+      <div class="win" id="winPanel" hidden>
+        <div class="win-text">
+          <h2 id="winTitle"></h2>
+          <p class="quiet" id="winSub"></p>
+        </div>
+        <button type="button" class="secondary" id="shareBtn">Share</button>
         <button type="button" class="primary" id="newPuzzleBtn">New puzzle</button>
       </div>
+    </div>
+  </main>
+
+  <div class="overlay" id="rulesOverlay" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rulesTitle" tabindex="-1">
+      <h2 id="rulesTitle">How to play</h2>
+      <ul class="rules">
+        <li><svg viewBox="0 0 96 72" aria-hidden="true"><rect x="1" y="1" width="46" height="70" class="f1" rx="5"/><rect x="49" y="1" width="46" height="46" class="f2" rx="5"/><rect x="49" y="49" width="46" height="22" class="f3" rx="5"/><path class="stitch" d="M5 5h38v62H5zM53 5h38v38H53zM53 53h38v14H53z"/></svg><span>Cover the board with rectangles. Drag from corner to corner to sew one, tap to remove it.</span></li>
+        <li><svg viewBox="0 0 96 48" aria-hidden="true"><rect x="1" y="1" width="94" height="46" class="f1" rx="5"/><path class="stitch" d="M5 5h86v38H5z"/><rect x="4" y="5" width="40" height="14" class="f1d" rx="3" transform="translate(4 5)"/><text x="28" y="21" class="t">8</text></svg><span>Each one holds a single clue. The number is how many squares it covers; ? could be any number.</span></li>
+        <li><svg viewBox="0 0 96 28" aria-hidden="true"><rect x="4" y="5" width="18" height="18" class="f1d" rx="3"/><rect x="30" y="8" width="24" height="12" class="f2d" rx="3"/><rect x="62" y="2" width="12" height="24" class="f3d" rx="3"/><circle cx="86" cy="14" r="9" class="f4d"/></svg><span>The clue’s outline is the shape: square, wide or tall. A round clue can be any shape.</span></li>
+      </ul>
+      <button type="button" class="primary" id="rulesCloseBtn">Play</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="newOverlay" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="newTitle">
+      <h2 id="newTitle">Start a new puzzle?</h2>
+      <p>You’ll lose this one and can’t come back to it.</p>
+      <button type="button" class="primary" id="newConfirmBtn">New puzzle</button>
+      <button type="button" class="secondary" id="newCancelBtn">Keep playing</button>
     </div>
   </div>
 
   <script src="./js/engine.js"></script>
+  <script src="./js/vendor/zzfx.js"></script>
+  <script src="./js/vendor/confetti.js"></script>
+  <script src="./js/feel.js"></script>
   <script src="./js/app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {

@@ -14,20 +14,14 @@
   const WIN_DELAY_MS = 700;      // let the flourish play before the overlay
   const DRAG_THRESHOLD = 6;      // px movement before a press counts as a drag
 
-  const WIN_LINES = ['All patched up!', 'Tiled it!', 'Quilt complete!', 'Nicely pieced!'];
-
-  // Ten vivid patch hues (aesthetic only), assigned per clue.
-  const HUES = [
-    '#1E90FF', '#6C4DF2', '#E23B3B', '#F07A1A', '#0E9BAE',
-    '#0E8C7C', '#C49000', '#E03A78', '#1FA85A', '#A81E9E',
+  // Fabrics, assigned per clue (looks only, no rule meaning). The emoji stands in when sharing.
+  const FABRICS = [
+    ['#c8442f', '\u{1F7E5}'], ['#2f6fb5', '\u{1F7E6}'], ['#3b8553', '\u{1F7E9}'], ['#7a4fa3', '\u{1F7EA}'],
+    ['#a86c12', '\u{1F7E8}'], ['#1b7d80', '\u{1F7E6}'], ['#c2497f', '\u{1F7E5}'], ['#8a5a3c', '\u{1F7EB}'],
+    ['#4e5bb8', '\u{1F7EA}'], ['#5e7a2e', '\u{1F7E9}'],
   ];
-
-  // Shape badge mini-glyphs (white), drawn in the corner of shape-constrained clues.
-  const SHAPE_BADGE = {
-    square: '<svg viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" rx="1"/></svg>',
-    wide: '<svg viewBox="0 0 10 10"><rect x="0.5" y="2.5" width="9" height="5" rx="1"/></svg>',
-    tall: '<svg viewBox="0 0 10 10"><rect x="2.5" y="0.5" width="5" height="9" rx="1"/></svg>',
-  };
+  const WEAVES = ['stripe', 'dot', 'check'];
+  const fabric = (clueIndex) => FABRICS[clueIndex % FABRICS.length];
 
   // ---------- DOM ----------
 
@@ -36,29 +30,21 @@
   const messageEl = $('message');
   const timerEl = $('timer');
   const puzzleNoEl = $('puzzleNo');
-  const chipEl = $('difficultyChip');
+  const boardSizeEl = $('boardSize');
+  const toolsEl = $('tools');
   const undoBtn = $('undoBtn');
   const hintBtn = $('hintBtn');
   const howBtn = $('howBtn');
-  const menuBtn = $('menuBtn');
-  const footerHowBtn = $('footerHowBtn');
-  const resetBtn = $('resetBtn');
+  const clearBtn = $('clearBtn');
   const newBtn = $('newBtn');
-  const cover = $('cover');
-  const startBtn = $('startBtn');
-  const coverHowBtn = $('coverHowBtn');
+  const newOverlay = $('newOverlay');
+  const newConfirmBtn = $('newConfirmBtn');
+  const newCancelBtn = $('newCancelBtn');
   const rulesOverlay = $('rulesOverlay');
   const rulesCloseBtn = $('rulesCloseBtn');
-  const menuOverlay = $('menuOverlay');
-  const menuNewBtn = $('menuNewBtn');
-  const menuResetBtn = $('menuResetBtn');
-  const menuHowBtn = $('menuHowBtn');
-  const menuCloseBtn = $('menuCloseBtn');
-  const menuStats = $('menuStats');
-  const winOverlay = $('winOverlay');
+  const winPanel = $('winPanel');
   const winTitle = $('winTitle');
-  const winTime = $('winTime');
-  const winSolves = $('winSolves');
+  const winSub = $('winSub');
   const shareBtn = $('shareBtn');
   const newPuzzleBtn = $('newPuzzleBtn');
 
@@ -67,15 +53,13 @@
   const state = {
     puzzle: null,
     regions: [],      // committed patches: { r0, c0, r1, c1, clueIndex }
-    undo: [],         // action log: { type:'add'|'remove', region }
+    undo: [],         // action log: { type:'add'|'remove', region } or { type:'clear', regions }
     elapsed: 0,
     puzzleNo: 1,
     won: false,
-    started: false,
     hintUsed: false,
   };
 
-  let hueByClue = [];      // clueIndex -> hue string
   let cellEls = [];        // grid cell <div>s
   let timerId = null;
 
@@ -116,7 +100,6 @@
   // ---------- Persistence ----------
 
   function saveState() {
-    if (!state.started) return;
     try {
       localStorage.setItem(STATE_KEY, JSON.stringify({
         puzzle: state.puzzle,
@@ -153,7 +136,7 @@
   function renderTimer() { timerEl.textContent = fmtTime(state.elapsed); }
 
   function startTimer() {
-    if (timerId !== null || state.won || !state.started) return;
+    if (timerId !== null || state.won) return;
     timerId = setInterval(() => {
       state.elapsed++;
       renderTimer();
@@ -166,7 +149,7 @@
   }
 
   function anyOverlayOpen() {
-    return !rulesOverlay.hidden || !menuOverlay.hidden || !winOverlay.hidden || !cover.hidden;
+    return !rulesOverlay.hidden || !newOverlay.hidden;
   }
 
   document.addEventListener('visibilitychange', () => {
@@ -175,10 +158,6 @@
   });
 
   // ---------- Rendering ----------
-
-  function assignHues() {
-    hueByClue = state.puzzle.clues.map((_, i) => HUES[i % HUES.length]);
-  }
 
   function shapeAria(shape) {
     if (shape === 'square') return 'square';
@@ -218,30 +197,10 @@
   }
 
   function buildClue(clue, i) {
-    const hue = hueByClue[i];
     const tile = document.createElement('div');
-    const constrained = clue.shape !== 'freeform';
-    tile.className = 'clue ' + (constrained ? 'solid' : 'dashed');
-    tile.style.setProperty('--hue', hue);
-
-    if (clue.number !== null) {
-      const num = document.createElement('span');
-      num.className = 'num';
-      num.textContent = String(clue.number);
-      tile.appendChild(num);
-    } else {
-      const num = document.createElement('span');
-      num.className = 'num';
-      num.textContent = '?';
-      tile.appendChild(num);
-    }
-
-    if (constrained && SHAPE_BADGE[clue.shape]) {
-      const badge = document.createElement('span');
-      badge.className = 'shape-badge';
-      badge.innerHTML = SHAPE_BADGE[clue.shape];
-      tile.appendChild(badge);
-    }
+    tile.className = 'clue ' + clue.shape;
+    tile.style.setProperty('--hue', fabric(i)[0]);
+    tile.textContent = clue.number !== null ? String(clue.number) : '?';
 
     const sizeTxt = clue.number !== null ? clue.number + ' cells' : 'any size';
     tile.setAttribute('aria-label', 'Clue: ' + shapeAria(clue.shape) + ', ' + sizeTxt);
@@ -251,22 +210,14 @@
 
   function cellIndex(r, c) { return r * cols() + c; }
 
-  function renderRegions() {
-    // Remove existing patch overlays.
+  function renderRegions(added) {
     boardEl.querySelectorAll('.patch').forEach((el) => el.remove());
     state.regions.forEach((region, i) => {
-      const hue = hueByClue[region.clueIndex];
       const el = document.createElement('div');
-      el.className = 'patch';
-      el.style.setProperty('--hue', hue);
+      el.className = 'patch ' + WEAVES[region.clueIndex % WEAVES.length] + (region === added ? ' new' : '');
+      el.style.setProperty('--hue', fabric(region.clueIndex)[0]);
+      el.style.setProperty('--i', i);
       placeBox(el, region.r0, region.c0, region.r1, region.c1);
-      el.dataset.index = String(i);
-
-      const count = document.createElement('span');
-      count.className = 'count';
-      count.textContent = String((region.r1 - region.r0 + 1) * (region.c1 - region.c0 + 1));
-      el.appendChild(count);
-
       boardEl.appendChild(el);
     });
   }
@@ -301,7 +252,7 @@
   }
 
   function onPointerDown(ev) {
-    if (state.won || !state.started || anyOverlayOpen()) return;
+    if (state.won || anyOverlayOpen()) return;
     if (ev.button != null && ev.button !== 0) return; // left/primary only
     clearHint();
     const { r, c } = cellFromPoint(ev.clientX, ev.clientY);
@@ -345,6 +296,8 @@
     const owner = ownershipGrid();
     const res = E.checkPlacement(rect, { ownership: owner, regions: state.regions }, state.puzzle);
     previewEl.classList.toggle('invalid', !res.valid);
+    const area = (rect.r1 - rect.r0 + 1) * (rect.c1 - rect.c0 + 1);
+    setMessage(area + (area === 1 ? ' square' : ' squares'), '');
   }
 
   function removePreview() {
@@ -375,18 +328,15 @@
     if (!drag || ev.pointerId !== drag.pointerId) return;
     drag = null;
     removePreview();
+    setMessage('', '');
   }
 
   function commitDraw(rect) {
     const owner = ownershipGrid();
     const res = E.checkPlacement(rect, { ownership: owner, regions: state.regions }, state.puzzle);
     if (!res.valid) {
-      // Brief reject nudge, then vanish (nothing is placed).
-      if (previewEl) {
-        previewEl.classList.add('nudge');
-      }
-      const reason = reasonText(res.rule);
-      if (reason) setMessage(reason, 'error');
+      setMessage(reasonText(res.rule), 'error');
+      Feel.play('error');
       return;
     }
     // Find the contained clue to adopt its hue/index.
@@ -394,7 +344,8 @@
     const region = { r0: rect.r0, c0: rect.c0, r1: rect.r1, c1: rect.c1, clueIndex };
     state.regions.push(region);
     state.undo.push({ type: 'add', region });
-    renderRegions();
+    renderRegions(region);
+    Feel.play('place');
     updateUndoBtn();
     setMessage('', '');
     saveState();
@@ -415,6 +366,7 @@
     const region = state.regions[idx];
     state.regions.splice(idx, 1);
     state.undo.push({ type: 'remove', region });
+    Feel.play('erase');
     renderRegions();
     updateUndoBtn();
     setMessage('', '');
@@ -423,8 +375,8 @@
 
   function reasonText(rule) {
     switch (rule) {
-      case 'noClue': return 'That rectangle has no clue — each patch needs exactly one.';
-      case 'multiClue': return 'That rectangle covers more than one clue — each patch needs exactly one.';
+      case 'noClue': return 'That rectangle has no clue. Each patch needs exactly one.';
+      case 'multiClue': return 'That rectangle covers more than one clue. Each patch needs exactly one.';
       case 'area': return "That size doesn't match the clue's number.";
       case 'shape': return "That shape doesn't match the clue.";
       case 'overlap': return 'That would overlap another patch.';
@@ -439,7 +391,10 @@
     if (state.won) return;
     const action = state.undo.pop();
     if (!action) return;
-    if (action.type === 'add') {
+    Feel.play('erase');
+    if (action.type === 'clear') {
+      state.regions = action.regions;
+    } else if (action.type === 'add') {
       // Remove the matching region.
       const i = state.regions.findIndex((rg) => sameRect(rg, action.region));
       if (i !== -1) state.regions.splice(i, 1);
@@ -457,21 +412,18 @@
     return a.r0 === b.r0 && a.c0 === b.c0 && a.r1 === b.r1 && a.c1 === b.c1;
   }
 
-  // ---------- Reset ----------
+  // ---------- Clear ----------
 
-  function resetBoard() {
+  function clearBoard() {
+    if (state.won || state.regions.length === 0) return;
+    state.undo.push({ type: 'clear', regions: state.regions });
     state.regions = [];
-    state.undo = [];
-    state.elapsed = 0;
-    state.won = false;
     clearHint();
     renderRegions();
     updateUndoBtn();
     setMessage('', '');
-    renderTimer();
+    Feel.play('erase');
     saveState();
-    stopTimer();
-    if (!anyOverlayOpen()) startTimer();
   }
 
   // ---------- Hint ----------
@@ -484,7 +436,7 @@
   }
 
   function onHint() {
-    if (state.won || !state.started) return;
+    if (state.won) return;
     if (hintStage === 0) {
       const h = E.hint({ regions: state.regions, ownership: ownershipGrid() }, state.puzzle);
       if (!h) return;
@@ -494,6 +446,7 @@
       const clue = state.puzzle.clues[h.clueIndex];
       cellEls[cellIndex(clue.r, clue.c)].classList.add('hint-clue');
       setMessage(h.reason, 'hint');
+      Feel.play('hint');
       saveState();
     } else if (hintStage === 1) {
       // Stage 2: show the exact rectangle outline.
@@ -541,22 +494,15 @@
       localStorage.removeItem(STATE_KEY);
     } catch (e) { /* ignore */ }
 
-    // Board flourish: staggered pulse over the patches.
-    const patchEls = Array.from(boardEl.querySelectorAll('.patch'));
-    patchEls.forEach((el, i) => {
-      el.style.animationDelay = (i * 55) + 'ms';
-      el.classList.add('win-pulse');
-    });
-
-    winTitle.textContent = WIN_LINES[Math.floor(Math.random() * WIN_LINES.length)];
-    winTime.textContent = 'Solved in ' + fmtTime(state.elapsed);
-    winSolves.textContent = solves === 1
-      ? 'Your first solve — welcome to Patches.'
-      : solves + ' puzzles solved';
+    winTitle.textContent = 'Puzzle ' + state.puzzleNo + ' solved';
+    winSub.textContent = 'In ' + fmtTime(state.elapsed) + ', ' + (solves === 1 ? 'your first solve' : solves + ' solved so far');
     setMessage('', '');
 
     setTimeout(() => {
-      winOverlay.hidden = false;
+      boardEl.classList.add('won');
+      Feel.celebrate(boardEl, FABRICS.map((f) => f[0]));
+      toolsEl.hidden = true;
+      winPanel.hidden = false;
       newPuzzleBtn.focus();
     }, WIN_DELAY_MS);
   }
@@ -565,19 +511,6 @@
 
   // Build an emoji-grid representation of the solved quilt (spoiler-light:
   // shows the patch shapes by hue, not the clue numbers).
-  const HUE_EMOJI = {
-    '#1E90FF': '\u{1F7E6}', // blue
-    '#6C4DF2': '\u{1F7EA}', // purple
-    '#E23B3B': '\u{1F7E5}', // red
-    '#F07A1A': '\u{1F7E7}', // orange
-    '#0E9BAE': '\u{1F7E6}', // cyan -> blue square
-    '#0E8C7C': '\u{1F7E9}', // teal -> green square
-    '#C49000': '\u{1F7E8}', // amber -> yellow
-    '#E03A78': '\u{1F7EA}', // pink -> purple
-    '#1FA85A': '\u{1F7E9}', // green
-    '#A81E9E': '\u{1F7EA}', // magenta -> purple
-  };
-
   function shareText() {
     const owner = ownershipGrid();
     const lines = [];
@@ -585,12 +518,11 @@
       let line = '';
       for (let c = 0; c < cols(); c++) {
         const ridx = owner[cellIndex(r, c)];
-        const hue = ridx === -1 ? null : hueByClue[state.regions[ridx].clueIndex];
-        line += hue ? (HUE_EMOJI[hue] || '\u{2B1C}') : '\u{2B1C}';
+        line += ridx === -1 ? '\u{2B1C}' : fabric(state.regions[ridx].clueIndex)[1];
       }
       lines.push(line);
     }
-    const head = 'Patches #' + state.puzzleNo + ' — solved in ' + fmtTime(state.elapsed);
+    const head = 'Patches #' + state.puzzleNo + ' solved in ' + fmtTime(state.elapsed);
     return head + '\n' + lines.join('\n');
   }
 
@@ -611,7 +543,7 @@
 
   // ---------- Puzzle lifecycle ----------
 
-  function startPuzzle(puzzle, regions, undo, elapsed, puzzleNo, hintUsed, started) {
+  function startPuzzle(puzzle, regions, undo, elapsed, puzzleNo, hintUsed) {
     state.puzzle = puzzle;
     state.puzzle._clueAt = null;
     state.regions = regions;
@@ -620,64 +552,45 @@
     state.puzzleNo = puzzleNo;
     state.won = false;
     state.hintUsed = !!hintUsed;
-    state.started = !!started;
 
-    assignHues();
     clearHint();
     hintBtn.disabled = false;
-    winOverlay.hidden = true;
-    puzzleNoEl.textContent = '#' + puzzleNo;
-    if (chipEl) chipEl.textContent = puzzle.rows + '×' + puzzle.cols;
+    winPanel.hidden = true;
+    toolsEl.hidden = false;
+    boardEl.classList.remove('won');
+    puzzleNoEl.textContent = 'Puzzle ' + puzzleNo;
+    boardSizeEl.textContent = puzzle.rows + ' by ' + puzzle.cols;
     buildBoard();
     setMessage('', '');
     updateUndoBtn();
     renderTimer();
     saveState();
-    if (state.started && !document.hidden && !anyOverlayOpen()) startTimer();
+    if (!document.hidden && !anyOverlayOpen()) startTimer();
   }
 
   function newPuzzle() {
     stopTimer();
-    winOverlay.hidden = true;
-    menuOverlay.hidden = true;
+    newOverlay.hidden = true;
     let no = 1;
     try {
       no = (parseInt(localStorage.getItem(NO_KEY) || '0', 10) || 0) + 1;
       localStorage.setItem(NO_KEY, String(no));
     } catch (e) { /* ignore */ }
     const puzzle = E.generatePuzzle();
-    // A fresh puzzle starts immediately playable (no cover replay).
-    startPuzzle(puzzle, [], [], 0, no, false, true);
+    startPuzzle(puzzle, [], [], 0, no, false);
   }
 
   function init() {
     const saved = loadState();
     if (saved) {
       startPuzzle(saved.puzzle, saved.regions || [], saved.undo || [],
-        saved.elapsed || 0, saved.puzzleNo || 1, saved.hintUsed, true);
-      cover.hidden = true;
+        saved.elapsed || 0, saved.puzzleNo || 1, saved.hintUsed);
     } else {
-      // First load (or no saved run): generate, show the cover until Start.
-      stopTimer();
-      let no = 1;
-      try {
-        no = (parseInt(localStorage.getItem(NO_KEY) || '0', 10) || 0) + 1;
-        localStorage.setItem(NO_KEY, String(no));
-      } catch (e) { /* ignore */ }
-      const puzzle = E.generatePuzzle();
-      startPuzzle(puzzle, [], [], 0, no, false, false);
-      cover.hidden = false;
+      newPuzzle();
     }
   }
 
   // ---------- Overlays ----------
-
-  function beginPlay() {
-    cover.hidden = true;
-    state.started = true;
-    saveState();
-    if (!document.hidden && !anyOverlayOpen()) startTimer();
-  }
 
   function markSeenRules() {
     try { localStorage.setItem(SEEN_KEY, '1'); } catch (e) { /* ignore */ }
@@ -686,36 +599,33 @@
   function openRules() {
     rulesOverlay.hidden = false;
     stopTimer();
-    rulesCloseBtn.focus();
+    rulesOverlay.firstElementChild.focus();
   }
 
   function closeRules() {
     rulesOverlay.hidden = true;
     markSeenRules();
-    if (!state.won && !cover.hidden) return; // still on cover; timer waits for Start
     if (!state.won && !anyOverlayOpen()) startTimer();
   }
 
-  function openMenu() {
-    let solves = 0;
-    try { solves = parseInt(localStorage.getItem(SOLVES_KEY) || '0', 10) || 0; } catch (e) { /* */ }
-    menuStats.textContent = solves > 0
-      ? solves + (solves === 1 ? ' puzzle solved' : ' puzzles solved')
-      : 'No puzzles solved yet';
-    menuOverlay.hidden = false;
+  // A generated puzzle can't be reopened, so check before dropping one in progress.
+  function askNew() {
+    if (state.regions.length === 0) { newPuzzle(); return; }
+    newOverlay.hidden = false;
     stopTimer();
-    menuCloseBtn.focus();
+    newCancelBtn.focus();
   }
 
-  function closeMenu() {
-    menuOverlay.hidden = true;
+  function closeNew() {
+    newOverlay.hidden = true;
     if (!state.won && !anyOverlayOpen()) startTimer();
+    newBtn.focus();
   }
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (!rulesOverlay.hidden) closeRules();
-      else if (!menuOverlay.hidden) closeMenu();
+      else if (!newOverlay.hidden) closeNew();
     }
   });
 
@@ -732,28 +642,21 @@
   hintBtn.addEventListener('click', onHint);
 
   howBtn.addEventListener('click', openRules);
-  footerHowBtn.addEventListener('click', openRules);
-  menuHowBtn.addEventListener('click', () => { closeMenu(); openRules(); });
-  coverHowBtn.addEventListener('click', openRules);
   rulesCloseBtn.addEventListener('click', closeRules);
   rulesOverlay.addEventListener('click', (e) => { if (e.target === rulesOverlay) closeRules(); });
 
-  menuBtn.addEventListener('click', openMenu);
-  menuCloseBtn.addEventListener('click', closeMenu);
-  menuOverlay.addEventListener('click', (e) => { if (e.target === menuOverlay) closeMenu(); });
-  menuNewBtn.addEventListener('click', newPuzzle);
-  menuResetBtn.addEventListener('click', () => { closeMenu(); resetBoard(); });
+  clearBtn.addEventListener('click', clearBoard);
+  newBtn.addEventListener('click', askNew);
+  newConfirmBtn.addEventListener('click', newPuzzle);
+  newCancelBtn.addEventListener('click', closeNew);
+  newOverlay.addEventListener('click', (e) => { if (e.target === newOverlay) closeNew(); });
 
-  resetBtn.addEventListener('click', resetBoard);
-  newBtn.addEventListener('click', newPuzzle);
-
-  startBtn.addEventListener('click', beginPlay);
   newPuzzleBtn.addEventListener('click', newPuzzle);
   shareBtn.addEventListener('click', onShare);
 
   init();
 
-  // Auto-show how-to-play on the very first visit (over the cover).
+  // Show how to play on the very first visit.
   try {
     if (!localStorage.getItem(SEEN_KEY)) openRules();
   } catch (e) { /* ignore */ }
@@ -762,9 +665,8 @@
   window.__patches = {
     getPuzzle: () => state.puzzle,
     getRegions: () => state.regions.slice(),
-    draw: (r0, c0, r1, c1) => { beginPlay(); commitDraw({ r0, c0, r1, c1 }); },
+    draw: (r0, c0, r1, c1) => commitDraw({ r0, c0, r1, c1 }),
     solveAll: () => {
-      beginPlay();
       state.regions = [];
       for (const sol of state.puzzle.solution) {
         state.regions.push({ r0: sol.r0, c0: sol.c0, r1: sol.r1, c1: sol.c1, clueIndex: sol.clueIndex });
@@ -773,6 +675,5 @@
       checkWin();
     },
     newPuzzle,
-    start: beginPlay,
   };
 })();

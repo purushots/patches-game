@@ -1,5 +1,7 @@
 # Patches-style Puzzle Game — UI/UX Specification
 
+> Describes the original June 2026 look. The December 2026 redesign lives in `css/shell.css` and `css/game.css`.
+
 Goal: faithfully replicate the look, feel, and behavior of LinkedIn's "Patches" daily
 logic puzzle (a Shikaku/Tatamibari-style rectangle-partition game), using entirely
 original code, artwork, and wording — no LinkedIn branding, no copied assets, colors,
