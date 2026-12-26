@@ -5,9 +5,10 @@
   'use strict';
 
   const E = window.PatchesEngine;
+  const PACK = window.PATCHES_WEEKDAYS;
 
   const STATE_KEY = 'patches.state.v1';
-  const NO_KEY = 'patches.puzzleNo';
+  const DAYS_KEY = 'patches.weekdays';
   const SOLVES_KEY = 'patches.solves';
   const SEEN_KEY = 'patches.seenRules';
 
@@ -31,6 +32,9 @@
   const timerEl = $('timer');
   const puzzleNoEl = $('puzzleNo');
   const boardSizeEl = $('boardSize');
+  const dayBtn = $('dayBtn');
+  const levelsOverlay = $('levelsOverlay');
+  const levelsCloseBtn = $('levelsCloseBtn');
   const toolsEl = $('tools');
   const undoBtn = $('undoBtn');
   const hintBtn = $('hintBtn');
@@ -55,7 +59,8 @@
     regions: [],      // committed patches: { r0, c0, r1, c1, clueIndex }
     undo: [],         // action log: { type:'add'|'remove', region } or { type:'clear', regions }
     elapsed: 0,
-    puzzleNo: 1,
+    day: null,        // 0..6, or null for a board saved before weekdays
+    puzzleNo: 1,      // position in that weekday
     won: false,
     hintUsed: false,
   };
@@ -106,6 +111,7 @@
         regions: state.regions,
         undo: state.undo,
         elapsed: state.elapsed,
+        day: state.day,
         puzzleNo: state.puzzleNo,
         hintUsed: state.hintUsed,
       }));
@@ -149,7 +155,7 @@
   }
 
   function anyOverlayOpen() {
-    return !rulesOverlay.hidden || !newOverlay.hidden;
+    return !rulesOverlay.hidden || !newOverlay.hidden || !levelsOverlay.hidden;
   }
 
   document.addEventListener('visibilitychange', () => {
@@ -494,7 +500,8 @@
       localStorage.removeItem(STATE_KEY);
     } catch (e) { /* ignore */ }
 
-    winTitle.textContent = 'Puzzle ' + state.puzzleNo + ' solved';
+    if (state.day !== null) days.markSolved(state.day, state.puzzleNo - 1);
+    winTitle.textContent = boardName() + ' solved';
     winSub.textContent = 'In ' + fmtTime(state.elapsed) + ', ' + (solves === 1 ? 'your first solve' : solves + ' solved so far');
     setMessage('', '');
 
@@ -522,7 +529,7 @@
       }
       lines.push(line);
     }
-    const head = 'Patches #' + state.puzzleNo + ' solved in ' + fmtTime(state.elapsed);
+    const head = 'Patches, ' + boardName() + ', solved in ' + fmtTime(state.elapsed);
     return head + '\n' + lines.join('\n');
   }
 
@@ -543,8 +550,11 @@
 
   // ---------- Puzzle lifecycle ----------
 
-  function startPuzzle(puzzle, regions, undo, elapsed, puzzleNo, hintUsed) {
+  const boardName = () => (state.day === null ? 'Puzzle ' + state.puzzleNo : days.label(state.day, state.puzzleNo - 1));
+
+  function startPuzzle(puzzle, regions, undo, elapsed, day, puzzleNo, hintUsed) {
     state.puzzle = puzzle;
+    state.day = day;
     state.puzzle._clueAt = null;
     state.regions = regions;
     state.undo = undo;
@@ -558,7 +568,8 @@
     winPanel.hidden = true;
     toolsEl.hidden = false;
     boardEl.classList.remove('won');
-    puzzleNoEl.textContent = 'Puzzle ' + puzzleNo;
+    puzzleNoEl.textContent = boardName();
+    newPuzzleBtn.textContent = 'Next ' + days.NAMES[day === null ? days.today() : day];
     boardSizeEl.textContent = puzzle.rows + ' by ' + puzzle.cols;
     buildBoard();
     setMessage('', '');
@@ -568,25 +579,33 @@
     if (!document.hidden && !anyOverlayOpen()) startTimer();
   }
 
-  function newPuzzle() {
+  function playDay(day, index) {
     stopTimer();
     newOverlay.hidden = true;
-    let no = 1;
-    try {
-      no = (parseInt(localStorage.getItem(NO_KEY) || '0', 10) || 0) + 1;
-      localStorage.setItem(NO_KEY, String(no));
-    } catch (e) { /* ignore */ }
-    const puzzle = E.generatePuzzle();
-    startPuzzle(puzzle, [], [], 0, no, false);
+    levelsOverlay.hidden = true;
+    startPuzzle({ ...PACK[day][index] }, [], [], 0, day, index + 1, false);
   }
 
+  function newPuzzle() {
+    if (state.day === null) playDay(days.today(), days.next(days.today(), -1));
+    else playDay(state.day, days.next(state.day, state.puzzleNo - 1));
+  }
+
+  const days = window.Days({
+    pack: PACK,
+    key: DAYS_KEY,
+    current: () => ({ day: state.day, index: state.puzzleNo - 1 }),
+    play: playDay,
+  });
+
+  // Pick up a board that's under way; otherwise open today's weekday.
   function init() {
     const saved = loadState();
-    if (saved) {
-      startPuzzle(saved.puzzle, saved.regions || [], saved.undo || [],
-        saved.elapsed || 0, saved.puzzleNo || 1, saved.hintUsed);
+    if (saved && saved.regions.length) {
+      startPuzzle(saved.puzzle, saved.regions, saved.undo || [], saved.elapsed || 0,
+        Number.isInteger(saved.day) ? saved.day : null, saved.puzzleNo || 1, saved.hintUsed);
     } else {
-      newPuzzle();
+      playDay(days.today(), days.next(days.today(), -1));
     }
   }
 
@@ -608,7 +627,7 @@
     if (!state.won && !anyOverlayOpen()) startTimer();
   }
 
-  // A generated puzzle can't be reopened, so check before dropping one in progress.
+  // Starting another board clears this one, so check first if it's under way.
   function askNew() {
     if (state.regions.length === 0) { newPuzzle(); return; }
     newOverlay.hidden = false;
@@ -622,9 +641,23 @@
     newBtn.focus();
   }
 
+  function openLevels() {
+    levelsOverlay.hidden = false;
+    days.show(state.day === null ? days.today() : state.day);
+    stopTimer();
+    levelsCloseBtn.focus({ preventScroll: true });
+  }
+
+  function closeLevels() {
+    levelsOverlay.hidden = true;
+    if (!state.won && !anyOverlayOpen()) startTimer();
+    dayBtn.focus();
+  }
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!rulesOverlay.hidden) closeRules();
+      if (!levelsOverlay.hidden) closeLevels();
+      else if (!rulesOverlay.hidden) closeRules();
       else if (!newOverlay.hidden) closeNew();
     }
   });
@@ -644,6 +677,10 @@
   howBtn.addEventListener('click', openRules);
   rulesCloseBtn.addEventListener('click', closeRules);
   rulesOverlay.addEventListener('click', (e) => { if (e.target === rulesOverlay) closeRules(); });
+
+  dayBtn.addEventListener('click', openLevels);
+  levelsCloseBtn.addEventListener('click', closeLevels);
+  levelsOverlay.addEventListener('click', (e) => { if (e.target === levelsOverlay) closeLevels(); });
 
   clearBtn.addEventListener('click', clearBoard);
   newBtn.addEventListener('click', askNew);
@@ -675,5 +712,6 @@
       checkWin();
     },
     newPuzzle,
+    playDay,
   };
 })();

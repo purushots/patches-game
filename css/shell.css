@@ -221,7 +221,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 6px;
-  max-height: 56dvh;
+  max-height: 38dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -229,7 +229,13 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .level-tile { aspect-ratio: 1; border-radius: 8px; background: var(--control); font-weight: 600; font-variant-numeric: tabular-nums; }
 .level-tile:focus-visible { outline-offset: -3px; }
 .level-tile.locked { background: none; color: color-mix(in srgb, var(--ink) 38%, var(--page)); cursor: default; }
+.level-tile.solved::after { content: '✓'; display: block; margin-top: -4px; font-size: 13px; line-height: 1; }
 .level-tile.current { background: var(--accent); color: var(--on-accent); }
+
+.day-tabs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 16px 0; }
+.day-tabs button { min-height: 44px; border-radius: 8px; background: var(--control); font-size: 14px; font-weight: 600; }
+.day-tabs button:nth-child(8) { grid-column: 1 / -1; }
+.day-tabs button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
 
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
